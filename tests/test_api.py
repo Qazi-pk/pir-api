@@ -85,3 +85,18 @@ def test_readable_formula_rounds_constants_and_keeps_column_names():
     from app.main import _readable
     assert _readable("420.0432477890403*RR**(1/3)") == "420.043*RR**(1/3)"
     assert _readable("1.0000000000000009*N0*exp(-time/tau)") == "N0*exp(-time/tau)"
+
+
+def test_no_law_gives_honest_fallback():
+    rng = np.random.default_rng(7)
+    X = rng.uniform(-1, 1, (300, 3))
+    df = pd.DataFrame({"a": X[:, 0], "b": X[:, 1], "c": X[:, 2],
+                       "y": 2 + X[:, 0] - 0.5 * X[:, 1] + rng.normal(0, 0.1, 300)})
+    j = fit_table(df, "y")
+    assert j["found_by"] == "linear_fallback" and j["law_found"] is False
+    assert j["r2_heldout_rows"] > 0.9
+
+
+def test_law_found_flag_on_real_law(data):
+    j = fit_table(data, "y")
+    assert j["law_found"] is True

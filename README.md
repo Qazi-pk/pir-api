@@ -7,7 +7,7 @@ sdk: docker
 app_port: 8000
 pinned: false
 license: mit
-short_description: Find a closed-form formula in a CSV with PIR 3.6.0
+short_description: Find a closed-form formula in a CSV with PIR 3.7.0
 ---
 
 # pir-api
@@ -57,7 +57,7 @@ Example response (QT interval vs RR interval, synthetic data):
 
 ```json
 {"formula": "420.043*RR**(1/3)", "found_by": "noisy", "r2_heldout_rows": 0.9616,
- "rows_used": 2000, "fit_seconds": 2.3, "pir_engine": "3.6.0"}
+ "law_found": true, "rows_used": 2000, "fit_seconds": 2.3, "pir_engine": "3.7.0"}
 ```
 
 `formula` has constants rounded to 6 significant figures; `formula_full_precision` is the unrounded model.
@@ -75,6 +75,11 @@ The formula is a **candidate**. R² on held-out rows says how well it predicts d
 fitted on; it does not prove a physical law. `found_by` tells you which part of PIR produced it:
 `engine` (the main search), or one of the fallback gates `rational`, `exp`, `noisy`
 (see the [PIR README](https://github.com/Qazi-pk/physics-engine#fallback-gates-new-in-36)).
+
+PIR's safeguard (new in 3.7) is always on here. If no formula fits clearly better than a
+straight line, the answer is a linear model (`found_by: "linear_fallback"`) or just the
+average (`"mean_fallback"`), and `law_found` is `false`: PIR found no simple law in your data.
+That is an honest answer, not an error.
 
 ## Tests
 

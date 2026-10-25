@@ -21,12 +21,13 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 import physics_engine
 from physics_engine.sklearn_adapter import PIRRegressor
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 MAX_BYTES = 5 * 1024 * 1024   # 5 MB upload limit
 MAX_ROWS = 20_000             # larger files are subsampled (seeded)
 MAX_FEATURES = 8              # PIR searches products/powers; keep inputs small
 HOLDOUT = 0.25                # share of rows held out for the reported accuracy
+FALLBACKS = ("linear_fallback", "mean_fallback")   # PIR 3.7 safeguard outcomes
 GATE_CHOICES = {"all": "all", "none": None, "rational": ("rational",),
                 "exp": ("exp",), "noisy": ("noisy",)}
 
@@ -91,16 +92,21 @@ def fit_table(df: pd.DataFrame, target: str, gates: str = "all", seed: int = 0) 
     tr, te = num.iloc[perm[:cut]], num.iloc[perm[cut:]]
 
     t0 = time.time()
-    m = PIRRegressor(gates=GATE_CHOICES[gates], random_state=seed).fit(tr[feats], tr[target].values)
+    m = PIRRegressor(gates=GATE_CHOICES[gates], safeguard=True, random_state=seed).fit(
+        tr[feats], tr[target].values
+    )
     secs = time.time() - t0
     p_tr, p_te = m.predict(tr[feats]), m.predict(te[feats])
     info = getattr(m, "gate_info_", {}) or {}
+    source = getattr(m, "final_source_", "engine")
+    law_found = source not in FALLBACKS
     return {
         "formula": _readable(m.model()),
         "formula_full_precision": m.model(),
         "target": target,
         "inputs": feats,
-        "found_by": getattr(m, "final_source_", "engine"),
+        "found_by": source,
+        "law_found": law_found,
         "gate_decision": info.get("decision"),
         "r2_fit_rows": _r2(tr[target], p_tr),
         "r2_heldout_rows": _r2(te[target], p_te),
@@ -109,8 +115,10 @@ def fit_table(df: pd.DataFrame, target: str, gates: str = "all", seed: int = 0) 
         "heldout_share": HOLDOUT,
         "fit_seconds": round(secs, 2),
         "pir_engine": physics_engine.__version__,
-        "note": "R² on held-out rows is the honest accuracy. A formula is a candidate, "
-                "not a proven law: check it against domain knowledge.",
+        "note": ("R² on held-out rows is the honest accuracy. A formula is a candidate, "
+                 "not a proven law: check it against domain knowledge." if law_found else
+                 "No simple law found: PIR's formulas fitted worse than a straight line, so "
+                 "this is a linear model (or the average). That is an honest answer, not an error."),
     }
 
 
@@ -179,7 +187,7 @@ document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async()=>{const n=b.
 f.onsubmit=async e=>{e.preventDefault();out.hidden=false;out.textContent='Fitting… (can take a minute)';
  try{const r=await fetch('/fit',{method:'POST',body:new FormData(f)});const j=await r.json();
   if(!r.ok){out.textContent='Error: '+(j.detail||r.status);return;}
-  out.innerHTML='<b>Formula</b><pre></pre><b>Details</b><pre></pre>';
+  out.innerHTML='<b>'+(j.law_found?'Formula':'No simple law found: linear fit')+'</b><pre></pre><b>Details</b><pre></pre>';
   const pre=out.querySelectorAll('pre');pre[0].textContent=j.target+' = '+j.formula;
   pre[1].textContent='found by: '+j.found_by+'\\nR² held-out rows: '+j.r2_heldout_rows.toFixed(4)+
    '\\nrows used: '+j.rows_used+'   fit time: '+j.fit_seconds+' s\\nPIR engine '+j.pir_engine+'\\n\\n'+j.note;
