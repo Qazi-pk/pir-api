@@ -7,13 +7,13 @@ sdk: docker
 app_port: 8000
 pinned: false
 license: mit
-short_description: Find a closed-form formula in a CSV with PIR 3.7.0
+short_description: Find a closed-form formula in a CSV with PIR 3.8.0
 ---
 
 # pir-api
 
 A small web service around [PIR](https://github.com/Qazi-pk/physics-engine), an open-source
-symbolic-regression engine (DOI [10.5281/zenodo.23460311](https://doi.org/10.5281/zenodo.23460311)).
+symbolic-regression engine (DOI [10.5281/zenodo.23460310](https://doi.org/10.5281/zenodo.23460310), all versions).
 Upload a CSV, name the column to explain, and get back a closed-form formula, which stage of
 PIR found it, and its accuracy (R²) on rows held out from fitting.
 
@@ -57,7 +57,7 @@ Example response (QT interval vs RR interval, synthetic data):
 
 ```json
 {"formula": "420.043*RR**(1/3)", "found_by": "noisy", "r2_heldout_rows": 0.9616,
- "law_found": true, "rows_used": 2000, "fit_seconds": 2.3, "pir_engine": "3.7.0"}
+ "law_found": true, "rows_used": 2000, "fit_seconds": 2.3, "pir_engine": "3.8.0"}
 ```
 
 `formula` has constants rounded to 6 significant figures; `formula_full_precision` is the unrounded model.
@@ -73,8 +73,9 @@ Limits: 5 MB upload, at most 8 input columns; tables over 20,000 rows are subsam
 
 The formula is a **candidate**. R² on held-out rows says how well it predicts data it was not
 fitted on; it does not prove a physical law. `found_by` tells you which part of PIR produced it:
-`engine` (the main search), or one of the fallback gates `rational`, `exp`, `noisy`
-(see the [PIR README](https://github.com/Qazi-pk/physics-engine#fallback-gates-new-in-36)).
+`engine` (the main search), `separability` (a product of simpler parts, solved separately;
+new in 3.8), or one of the fallback gates `rational`, `exp`, `noisy`
+(see the [PIR README](https://github.com/Qazi-pk/physics-engine#separability-new-in-38)).
 
 PIR's safeguard (new in 3.7) is always on here. If no formula fits clearly better than a
 straight line, the answer is a linear model (`found_by: "linear_fallback"`) or just the
