@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 import physics_engine
 from physics_engine.sklearn_adapter import PIRRegressor
 
-__version__ = "0.3.0"
+__version__ = "0.4.0"
 
 MAX_BYTES = 5 * 1024 * 1024   # 5 MB upload limit
 MAX_ROWS = 20_000             # larger files are subsampled (seeded)
