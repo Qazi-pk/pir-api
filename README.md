@@ -7,7 +7,7 @@ sdk: docker
 app_port: 8000
 pinned: false
 license: mit
-short_description: Find a closed-form formula in a CSV with PIR 3.9.0
+short_description: Find a closed-form formula in a CSV with PIR 3.10.0
 ---
 
 # pir-api
@@ -57,7 +57,7 @@ Example response (QT interval vs RR interval, synthetic data):
 
 ```json
 {"formula": "420.043*RR**(1/3)", "found_by": "noisy", "r2_heldout_rows": 0.9616,
- "law_found": true, "rows_used": 2000, "fit_seconds": 2.3, "pir_engine": "3.9.0"}
+ "law_found": true, "rows_used": 2000, "fit_seconds": 2.3, "pir_engine": "3.10.0"}
 ```
 
 `formula` has constants rounded to 6 significant figures; `formula_full_precision` is the unrounded model.
@@ -74,8 +74,11 @@ Limits: 5 MB upload, at most 8 input columns; tables over 20,000 rows are subsam
 The formula is a **candidate**. R² on held-out rows says how well it predicts data it was not
 fitted on; it does not prove a physical law. `found_by` tells you which part of PIR produced it:
 `engine` (the main search), `separability` (a product of simpler parts, solved separately;
-new in 3.8; since 3.9 also for targets that change sign and for root or sin/cos factors), or one of the fallback gates `rational`, `exp`, `noisy`
-(see the [PIR README](https://github.com/Qazi-pk/physics-engine#separability-new-in-38)).
+new in 3.8; since 3.9 also for targets that change sign and for root or sin/cos factors),
+one of the fallback gates `rational`, `exp`, `noisy`, or `noise_tolerant` (new in 3.10: for
+noisy data, a formula whose exponents and ratios are snapped to simple fractions and checked
+on held-out rows; it needs at least 2,000 fitting rows, so a table of about 2,700 rows or more)
+(see the [PIR README](https://github.com/Qazi-pk/physics-engine#noise-tolerant-stage-new-in-310)).
 
 PIR's safeguard (new in 3.7) is always on here. If no formula fits clearly better than a
 straight line, the answer is a linear model (`found_by: "linear_fallback"`) or just the
