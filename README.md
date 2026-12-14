@@ -7,7 +7,7 @@ sdk: docker
 app_port: 8000
 pinned: false
 license: mit
-short_description: Find a closed-form formula in a CSV with PIR 3.11.0
+short_description: Find a closed-form formula in a CSV with PIR 3.12.0
 ---
 
 # pir-api
@@ -57,7 +57,7 @@ Example response (QT interval vs RR interval, synthetic data):
 
 ```json
 {"formula": "420.043*RR**(1/3)", "found_by": "noisy", "r2_heldout_rows": 0.9616,
- "law_found": true, "rows_used": 2000, "fit_seconds": 2.3, "pir_engine": "3.11.0"}
+ "law_found": true, "rows_used": 2000, "fit_seconds": 2.3, "pir_engine": "3.12.0"}
 ```
 
 `formula` has constants rounded to 6 significant figures; `formula_full_precision` is the unrounded model.
@@ -80,9 +80,12 @@ noisy data, a formula whose exponents and ratios are snapped to simple fractions
 on held-out rows; it needs at least 2,000 fitting rows, so a table of about 2,700 rows or more),
 or `composition` (new in 3.11: a monomial times one function of a monomial, such as tanh,
 1/(exp(u)-1), sin² or 1/(1+u), for exact data; on noisy data these forms are tried inside the
-noise-tolerant stage and reported as `noise_tolerant`)
+noise-tolerant stage and reported as `noise_tolerant`), `sum_terms` (new in 3.12: an exact sum
+of 2 to 4 monomials, in y or y²) or `dim_groups` (new in 3.12: an exact law found through
+dimensionless groups estimated from the data); both need about 2,700 rows or more and positive inputs
 (see the PIR README on the [noise-tolerant stage](https://github.com/Qazi-pk/physics-engine#noise-tolerant-stage-new-in-310)
-and the [composition family](https://github.com/Qazi-pk/physics-engine#composition-family-new-in-311)).
+the [composition family](https://github.com/Qazi-pk/physics-engine#composition-family-new-in-311)
+and the [3.12 settings](https://github.com/Qazi-pk/physics-engine#sums-dimensionless-groups-and-root-forms-new-in-312)).
 
 PIR's safeguard (new in 3.7) is always on here. If no formula fits clearly better than a
 straight line, the answer is a linear model (`found_by: "linear_fallback"`) or just the

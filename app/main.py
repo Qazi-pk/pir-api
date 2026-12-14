@@ -21,7 +21,7 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 import physics_engine
 from physics_engine.sklearn_adapter import PIRRegressor
 
-__version__ = "0.6.0"
+__version__ = "0.7.0"
 
 MAX_BYTES = 5 * 1024 * 1024   # 5 MB upload limit
 MAX_ROWS = 20_000             # larger files are subsampled (seeded)
@@ -94,6 +94,8 @@ def fit_table(df: pd.DataFrame, target: str, gates: str = "all", seed: int = 0) 
     t0 = time.time()
     m = PIRRegressor(gates=GATE_CHOICES[gates], safeguard=True, separability=True,
                      noise_tolerant=True, composition=True,
+                     sum_terms=True, dim_groups=True, root_merge=True,
+                     comp_nondegenerate=True,
                      random_state=seed).fit(
         tr[feats], tr[target].values
     )
