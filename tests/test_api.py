@@ -100,3 +100,43 @@ def test_no_law_gives_honest_fallback():
 def test_law_found_flag_on_real_law(data):
     j = fit_table(data, "y")
     assert j["law_found"] is True
+
+
+# --- quantum examples (0.8.0) --------------------------------------------------------------
+from app.quantum import QUANTUM, quantum_table  # noqa: E402
+
+RIGHT_EXACT = {  # what PIR 3.12.0 returns on the exact tables (checked 14-15 Dec 2026)
+    "de_broglie", "particle_box", "rydberg", "planck", "compton", "bose_einstein",
+    "stefan_boltzmann", "zeeman", "photoelectric",
+}
+
+
+@pytest.mark.parametrize("name", sorted(QUANTUM))
+def test_quantum_examples_exact(name):
+    target = QUANTUM[name][1]
+    r = client.get(f"/examples/{name}.csv")
+    assert r.status_code == 200
+    df = pd.read_csv(io.StringIO(r.text))
+    assert len(df) == 4000 and df.columns[-1] == target
+    j = fit_table(df, target)
+    if name in RIGHT_EXACT:
+        assert j["law_found"] and j["r2_heldout_rows"] > 0.9999
+    else:  # Fermi-Dirac: the honest "not found" example
+        assert not j["law_found"]
+
+
+def test_quantum_noise_is_seeded_and_scaled():
+    a, b = quantum_table("planck", 0.01), quantum_table("planck", 0.01)
+    assert a.equals(b)
+    exact = quantum_table("planck", 0.0)
+    rel = np.std(a["B"] - exact["B"]) / np.sqrt(np.mean(exact["B"] ** 2))
+    assert 0.008 < rel < 0.012
+
+
+def test_quantum_bad_noise_is_422():
+    assert client.get("/examples/planck.csv?noise=0.5").status_code == 422
+
+
+def test_page_has_quantum_buttons():
+    html = client.get("/").text
+    assert 'data-q="planck"' in html and "__QBUTTONS__" not in html and "__QEX__" not in html

@@ -21,7 +21,9 @@ from fastapi.responses import HTMLResponse, PlainTextResponse
 import physics_engine
 from physics_engine.sklearn_adapter import PIRRegressor
 
-__version__ = "0.7.0"
+from app.quantum import NOISE_LEVELS, QUANTUM, quantum_table
+
+__version__ = "0.8.0"
 
 MAX_BYTES = 5 * 1024 * 1024   # 5 MB upload limit
 MAX_ROWS = 20_000             # larger files are subsampled (seeded)
@@ -164,6 +166,10 @@ Accuracy is reported on rows held out from fitting. Max 5 MB, 8 input columns.</
 <p class="hint">No data at hand? Try an example (made-up data from a known law):</p>
 <div class="ex"><button type="button" data-ex="pendulum">Pendulum</button><button type="button" data-ex="lens">Thin lens</button>
 <button type="button" data-ex="gravity">Gravity</button><button type="button" data-ex="decay">Radioactive decay</button></div>
+<p class="hint">Quantum physics (4,000 rows, choose the noise first):
+<select id="qnoise" style="width:auto;padding:2px 6px"><option value="0">no noise</option><option value="0.001">0.1% noise</option>
+<option value="0.01">1% noise</option><option value="0.1">10% noise</option></select></p>
+<div class="ex">__QBUTTONS__</div>
 <form id="f"><label for="file">CSV file (first row = column names)</label><input id="file" name="file" type="file" accept=".csv,text/csv" required>
 <label for="target">Column to explain</label><select id="target" name="target" required disabled><option value="">choose a file first</option></select>
 <p class="hint" id="thint">Every other column is used as an input.</p>
@@ -176,7 +182,7 @@ Accuracy is reported on rows held out from fitting. Max 5 MB, 8 input columns.</
 </main><script>
 const f=document.getElementById('f'),out=document.getElementById('out'),fi=document.getElementById('file'),
  tg=document.getElementById('target'),th=document.getElementById('thint');
-const EX=__EXAMPLES__;
+const EX=__EXAMPLES__,QEX=__QEX__;
 function cols(text){const line=text.split(/\\r?\\n/)[0]||'';return line.split(',').map(s=>s.trim().replace(/^"(.*)"$/,'$1')).filter(s=>s);}
 function fill(names,pick){tg.innerHTML='';names.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;tg.appendChild(o);});
  tg.disabled=names.length<2;tg.value=pick&&names.includes(pick)?pick:names[names.length-1];
@@ -188,6 +194,11 @@ document.querySelectorAll('[data-ex]').forEach(b=>b.onclick=async()=>{const n=b.
  const txt=await (await fetch('/examples/'+n+'.csv')).text();const file=new File([txt],n+'.csv',{type:'text/csv'});
  const dt=new DataTransfer();dt.items.add(file);fi.files=dt.files;await readHeader(file,EX[n][0]);
  out.hidden=false;out.textContent='Loaded '+n+'.csv. Hidden law: '+EX[n][1]+'. Press "Find formula".';});
+document.querySelectorAll('[data-q]').forEach(b=>b.onclick=async()=>{const n=b.dataset.q,nz=document.getElementById('qnoise').value;
+ const txt=await (await fetch('/examples/'+n+'.csv?noise='+nz)).text();const file=new File([txt],n+'.csv',{type:'text/csv'});
+ const dt=new DataTransfer();dt.items.add(file);fi.files=dt.files;await readHeader(file,QEX[n][0]);
+ out.hidden=false;out.textContent=QEX[n][3]+' ('+(nz==='0'?'no noise':(nz*100)+'% noise')+'). '+QEX[n][2]+'\\nHidden law: '+QEX[n][1]+
+  '\\nPress "Find formula". A high R² on held-out rows does not prove the formula is the right law: with noise, PIR can return a wrong formula that still fits well.';});
 f.onsubmit=async e=>{e.preventDefault();out.hidden=false;out.textContent='Fitting… (can take a minute)';
  try{const r=await fetch('/fit',{method:'POST',body:new FormData(f)});const j=await r.json();
   if(!r.ok){out.textContent='Error: '+(j.detail||r.status);return;}
@@ -200,13 +211,22 @@ f.onsubmit=async e=>{e.preventDefault();out.hidden=false;out.textContent='Fittin
 
 
 @app.get("/examples/{name}.csv", response_class=PlainTextResponse)
-def example(name: str):
+def example(name: str, noise: float = 0.0):
+    """Example table. Quantum examples are generated (4,000 rows, fixed seed) with optional
+    noise 0, 0.001, 0.01 or 0.1 (sd = noise x RMS of the target)."""
+    if name in QUANTUM:
+        if noise not in NOISE_LEVELS:
+            raise HTTPException(422, f"noise must be one of {list(NOISE_LEVELS)}")
+        return quantum_table(name, noise).to_csv(index=False)
     if name not in EXAMPLES:
-        raise HTTPException(404, f"no example '{name}'; choose from {sorted(EXAMPLES)}")
+        raise HTTPException(404, f"no example '{name}'; choose from {sorted(EXAMPLES) + sorted(QUANTUM)}")
     return (EXAMPLES_DIR / f"{name}.csv").read_text()
 
 
 @app.get("/", response_class=HTMLResponse)
 def page():
     import json
-    return PAGE.replace("__EXAMPLES__", json.dumps(EXAMPLES))
+    q = {k: [v[1], v[2], v[3], v[0]] for k, v in QUANTUM.items()}
+    qbtn = "".join(f'<button type="button" data-q="{k}">{v[0]}</button>' for k, v in QUANTUM.items())
+    return (PAGE.replace("__EXAMPLES__", json.dumps(EXAMPLES)).replace("__QEX__", json.dumps(q))
+            .replace("__QBUTTONS__", qbtn))

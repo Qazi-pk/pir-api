@@ -64,6 +64,33 @@ Example response (QT interval vs RR interval, synthetic data):
 
 `GET /examples/{name}.csv` returns an example table (`pendulum`, `lens`, `gravity`, `decay`).
 
+### Quantum-physics examples (new in 0.8.0)
+
+Ten tables generated from known laws (4,000 rows, fixed seed; `app/quantum.py`), with optional
+noise on the target: `GET /examples/{name}.csv?noise=0.01` (noise 0, 0.001, 0.01 or 0.1; standard
+deviation = noise x RMS of the target). Names: `photoelectric`, `de_broglie`, `particle_box`,
+`rydberg`, `planck`, `compton`, `bose_einstein`, `stefan_boltzmann`, `zeeman`, `fermi_dirac`.
+
+What PIR 3.12.0 returns on exactly these tables (checked once, 15 Dec 2026):
+
+| Example | no noise | 0.1% | 1% | 10% |
+|---|---|---|---|---|
+| Photoelectric effect, K = hf - W | right | right | right | right form, constants 2-5% off |
+| de Broglie, h/(mv) | right | right | right | right |
+| Particle in a box, n²h²/(8mL²) | right | right | right | right |
+| Rydberg, R(1/n1² - 1/n2²) | right | right | right | wrong formula (R² 0.977) |
+| Planck radiation law | right | not found | not found | wrong formula (R² 0.988) |
+| Compton shift, λc(1 - cos θ) | right | right | right | wrong formula (R² 0.968) |
+| Bose-Einstein, 1/(exp(E/kT) - 1) | right | right | wrong formula (R² 0.986) | wrong formula (R² 0.984) |
+| Stefan-Boltzmann, σAT⁴ | right | right | right | right |
+| Zeeman, g μB B | right | right | right | right |
+| Fermi-Dirac, 1/(exp((E-μ)/kT) + 1) | not found | not found | not found | not found |
+
+"Right" includes equivalent forms (e.g. Compton as 2λc sin²(θ/2)). Two lessons: with noise, a
+formula with a high held-out R² can still be the wrong law; and results depend on the data drawn
+(with another random draw, Planck's law was found at 0.1% to 10% noise). Fermi-Dirac is a law PIR
+cannot express yet (a shift inside the exponential).
+
 `GET /health` returns the service and engine versions.
 
 Limits: 5 MB upload, at most 8 input columns; tables over 20,000 rows are subsampled
